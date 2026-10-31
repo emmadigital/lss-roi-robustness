@@ -111,7 +111,18 @@ def perturbation_grid() -> list[tuple[str, float]]:
 # ---------------------------------------------------------------------------
 N_BOOTSTRAP = 1000
 BOOTSTRAP_SEED = 2026
-# [OPEN] Human benchmark for the safe error budget. Leave None until chosen;
-# figures then omit the reference line. Must be the same metric as plotted (QWK).
-BENCHMARK_QWK: float | None = None
+# Safe error budget (protocol amendment, 31 Oct 2026, fixed after step 04 and before step 05,
+# i.e. before any test-set metric was computed). Replaces the planned external inter-reader
+# benchmark: we did not identify a published inter-reader QWK on the same three-grade,
+# per-condition scale with stated quadratic weighting. The closest source (Speciale et al.
+# 2002, Spine, doi:10.1097/00007632-200205150-00014; weighted kappa 0.40 among radiologists, weighting unstated, n = 15) is
+# reported in the Discussion as context only.
+# Rule: drop = mean over seeds of (unperturbed test QWK - perturbed test QWK), per
+# architecture x condition. A perturbation is within budget if drop <= margin (point
+# estimate; the patient-level bootstrap 95% CI is reported and flagged if it crosses the
+# margin). Translations: worst of the four directions (+/-x, +/-y) at each distance; the safe
+# budget is the largest distance at which it and every smaller distance are within margin.
+# Scale factors and slice offsets: pass/fail per level.
+SAFE_QWK_DROP = 0.10              # primary margin
+SAFE_QWK_DROP_SENSITIVITY = 0.05  # sensitivity analysis
 FIGURE3_ORDER_SEED = 7  # fixed random order for picking example cases (protocol Sec. 8)

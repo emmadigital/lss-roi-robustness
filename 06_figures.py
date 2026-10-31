@@ -68,28 +68,32 @@ def pert_label(f, v):
     return f"Slice {v:+g}"
 
 
-# ---- Figure 1: QWK vs translation distance --------------------------------
+# ---- Figure 1: QWK drop vs translation distance, with the safe-budget margins ----
+# Same rule as safe_budget.csv: worst of the four directions at each distance, mean over seeds,
+# pooled over conditions; error bars are the SD across seeds of that direction.
 fig, ax = plt.subplots(figsize=(6, 4))
 for arch in archs:
-    s = by_seed[(by_seed["arch"] == arch) & (by_seed["condition"] == "all") &
-                (by_seed["factor"].isin(["none", "shift_x_mm", "shift_y_mm"]))].copy()
-    s["mm"] = s["value"].abs()
-    per_seed = s.groupby(["seed", "mm"])["qwk"].mean().reset_index()  # mean over the 4 directions
-    m = per_seed.groupby("mm")["qwk"].agg(["mean", "std"]).reset_index()
-    ax.errorbar(m["mm"], m["mean"], yerr=m["std"].fillna(0), color=ARCH_COLOR[arch], marker=ARCH_MARK[arch],
+    s = summ[(summ["arch"] == arch) & (summ["condition"] == "all") &
+             summ["factor"].isin(["shift_x_mm", "shift_y_mm"])].assign(mm=lambda x: x["value"].abs())
+    worst = s.loc[s.groupby("mm")["qwk_drop_mean"].idxmax()].sort_values("mm")
+    mm = np.r_[0, worst["mm"].values]
+    drop = np.r_[0, worst["qwk_drop_mean"].values]
+    sd = np.r_[0, worst["delta_qwk_std"].fillna(0).values]
+    ax.errorbar(mm, drop, yerr=sd, color=ARCH_COLOR[arch], marker=ARCH_MARK[arch],
                 ms=7, lw=2, capsize=3, label=ARCH_NAME[arch])
-    ax.annotate(ARCH_NAME[arch], (m["mm"].iloc[-1], m["mean"].iloc[-1]), xytext=(6, 0),
+    ax.annotate(ARCH_NAME[arch], (mm[-1], drop[-1]), xytext=(6, 0),
                 textcoords="offset points", va="center", color=INK2)
-if C.BENCHMARK_QWK is not None:
-    ax.axhline(C.BENCHMARK_QWK, ls="--", lw=1.2, color=MUTED)
-    ax.annotate("Inter-reader benchmark", (max(C.TRANSLATION_MM), C.BENCHMARK_QWK), xytext=(0, 4),
-                textcoords="offset points", ha="right", va="bottom", color=INK2, fontsize=9)
+for margin, ls, name in [(C.SAFE_QWK_DROP, "--", "Primary margin"),
+                         (C.SAFE_QWK_DROP_SENSITIVITY, ":", "Sensitivity margin")]:
+    ax.axhline(margin, ls=ls, lw=1.2, color=MUTED)
+    ax.annotate(f"{name} ({margin:.2f})", (0, margin), xytext=(2, 3), textcoords="offset points",
+                ha="left", va="bottom", color=INK2, fontsize=9)
 ax.set_xticks([0] + C.TRANSLATION_MM)
-ax.set_xlabel("ROI shift from expert coordinate (mm, mean of 4 directions)")
-ax.set_ylabel("Quadratic weighted kappa vs expert label")
-ax.set_title("Agreement falls as the ROI moves off the expert coordinate", loc="left")
-ax.legend(loc="lower left")
-save(fig, "fig1_qwk_vs_shift")
+ax.set_xlabel("ROI shift from expert coordinate (mm, worst of 4 directions)")
+ax.set_ylabel("QWK drop vs unperturbed (higher = worse)")
+ax.set_title("QWK drop as the ROI moves off the expert coordinate", loc="left")
+ax.legend(loc="upper left", bbox_to_anchor=(0, 0.88))
+save(fig, "fig1_qwk_drop_vs_shift")
 
 # ---- Figure 2: heatmap condition x perturbation (accuracy change, pp) ------
 order = [p for p in C.perturbation_grid() if p[0] != "none"]

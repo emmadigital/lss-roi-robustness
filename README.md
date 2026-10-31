@@ -53,7 +53,7 @@ Paths below assume data in `~/data/rsna2024` and working files in `~/lss-work`.
 | 3b | `python 03_train.py --work ~/lss-work` | one model per architecture x condition x seed in `models/`. Resumable: re-run to continue. If memory runs out, add `--micro-batch 32` |
 | — | **Freeze the analysis plan** (see below) | |
 | 4 | `python 04_perturb_predict.py --data-root ~/data/rsna2024 --work ~/lss-work` | `results/predictions.csv.gz`: every test ROI x 21 perturbation conditions x model |
-| 5 | `python 05_analyze.py --work ~/lss-work` | `metrics_summary.csv` (mean, SD across seeds, patient-level bootstrap 95% CIs), `metrics_by_level.csv`, `safe_budget.csv` |
+| 5 | `python 05_analyze.py --work ~/lss-work` | `metrics_summary.csv` (mean, SD across seeds, patient-level bootstrap 95% CIs), `metrics_by_level.csv`, `safe_budget.csv` and `safe_budget_detail.csv` (both margins) |
 | 6 | `python 06_figures.py --work ~/lss-work` | the five planned figures as PNG and PDF in `results/figures/` |
 
 ### Freeze before step 4
@@ -71,8 +71,9 @@ which version produced the results.
 ## 4. Open items in `config.py`
 
 - `TRAIN_SEEDS`: set from the timing pilot (step 3a).
-- `BENCHMARK_QWK`: the inter-reader benchmark, on the same metric (QWK) and grading scale.
-  While it is `None`, figures omit the reference line and `safe_budget.csv` is not written.
+- ~~`BENCHMARK_QWK`~~ Resolved by protocol amendment (31 Oct 2026, before step 5): the safe
+  budget is relative to each model's own unperturbed QWK, with `SAFE_QWK_DROP = 0.10` (primary)
+  and `SAFE_QWK_DROP_SENSITIVITY = 0.05`. The rule is written out in `config.py`.
 - `TRANSLATION_MM`, `SCALE_FACTORS`: still need a stated justification in the protocol.
 
 ## 5. Methods notes to report in the thesis
@@ -90,6 +91,10 @@ which version produced the results.
     with Trînc's learning rates as the peak (`WARMUP_EPOCHS`, `GRAD_CLIP_NORM`). Reason: in the first
     full run (v1, 30 Oct 2026), 21 of 25 ConvNeXt runs collapsed to predicting normal/mild only.
     Keep the v1 `.json` logs as evidence.
+  - **Collapse rule** (`COLLAPSE_ZERO_QWK_EPOCHS`): a run whose validation QWK is 0 in 3 or more
+    epochs after warm-up is moved to `models/collapsed/`, logged in `models/collapse_log.csv`, and
+    replaced with the next seed under identical settings until each model has 5 valid runs per
+    condition. Report the collapse counts. Fixed before any test-set prediction.
   - One fixed study-level split (`SPLIT_SEED`), with variation from training seeds. They used five split seeds.
   - One coordinate kept per study x condition x level.
   - Out-of-image areas zero-padded rather than the crop clipped (`PAD_OUT_OF_BOUNDS`), so the field of view stays constant under shifts.
