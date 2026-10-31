@@ -1,0 +1,120 @@
+# ROI placement robustness of automated lumbar spinal stenosis grading
+
+Code for the thesis *Comparative Assistive Diagnostic AI Models for Lumbar Spine Stenosis:
+The Cost of the Bounding Box*. Each numbered script is one step; run them in order.
+
+## 1. Get the dataset (RSNA 2024 LumbarDISC)
+
+1. Create a free Kaggle account, open the competition page and click **Join Competition**
+   to accept the rules (non-commercial research use, no redistribution):
+   https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification
+2. Check the download size on the **Data** tab and make sure you have room for it plus
+   about 10 GB of working files.
+3. Download either with **Download All** on the Data tab, or with the Kaggle command line
+   (create an API token under Kaggle > Settings > API first):
+   ```bash
+   pip install kaggle
+   kaggle competitions download -c rsna-2024-lumbar-spine-degenerative-classification -p ~/data
+   unzip ~/data/rsna-2024-lumbar-spine-degenerative-classification.zip -d ~/data/rsna2024
+   ```
+4. You should now have:
+   ```
+   ~/data/rsna2024/train.csv                       grades per study (25 columns)
+   ~/data/rsna2024/train_label_coordinates.csv     expert (x, y) per condition x level
+   ~/data/rsna2024/train_series_descriptions.csv   Sagittal T1 / Sagittal T2/STIR / Axial T2
+   ~/data/rsna2024/train_images/<study>/<series>/<instance>.dcm
+   ```
+
+Only the training studies in the Kaggle download have grades (the competition test labels
+are hidden), so your usable set is the labelled training studies, fewer than the 2,697 patients
+in the full LumbarDISC description. Report the number that 01_build_index.py prints. A
+mirror is listed on the AWS Open Data registry
+(https://registry.opendata.aws/rsna-lumbar-spine-degenerative-classification-dataset/), but
+use the Kaggle route so the competition rules you accepted cover your use.
+
+## 2. Set up the environment (once)
+
+```bash
+cd lss-roi-robustness
+uv venv --python 3.12 && source .venv/bin/activate
+uv pip install -r requirements.txt
+python 00_check_env.py          # device = mps, and pretrained ConvNeXt/MaxViT load at 64x64
+```
+
+## 3. Run the pipeline
+
+Paths below assume data in `~/data/rsna2024` and working files in `~/lss-work`.
+
+| Step | Command | What you get |
+|---|---|---|
+| 1 | `python 01_build_index.py --data-root ~/data/rsna2024 --work ~/lss-work` | `index.csv`: one ROI per study x condition x level, study-level 70/15/15 split; prints counts per condition and grade |
+| 2 | `python 02_extract_crops.py --data-root ~/data/rsna2024 --work ~/lss-work` | 64x64 crops per condition and `qc_*.png` sheets. **Open them** and check the crops sit on the right anatomy |
+| 3a | `python 03_train.py --work ~/lss-work --pilot` | seconds per epoch for each architecture and a projected total. Use it to set `TRAIN_SEEDS` in `config.py` |
+| 3b | `python 03_train.py --work ~/lss-work` | one model per architecture x condition x seed in `models/`. Resumable: re-run to continue. If memory runs out, add `--micro-batch 32` |
+| — | **Freeze the analysis plan** (see below) | |
+| 4 | `python 04_perturb_predict.py --data-root ~/data/rsna2024 --work ~/lss-work` | `results/predictions.csv.gz`: every test ROI x 21 perturbation conditions x model |
+| 5 | `python 05_analyze.py --work ~/lss-work` | `metrics_summary.csv` (mean, SD across seeds, patient-level bootstrap 95% CIs), `metrics_by_level.csv`, `safe_budget.csv` |
+| 6 | `python 06_figures.py --work ~/lss-work` | the five planned figures as PNG and PDF in `results/figures/` |
+
+### Freeze before step 4
+
+`config.py` holds every choice examiners will ask about: the crop, the model settings, the
+seeds, the perturbation grid and the benchmark. Before step 4:
+
+```bash
+git init && git add . && git commit -m "Analysis plan frozen" && git tag plan-frozen
+```
+
+Step 4 also writes `results/frozen_config.json` with a hash of `config.py`, so you can show
+which version produced the results.
+
+## 4. Open items in `config.py`
+
+- `TRAIN_SEEDS`: set from the timing pilot (step 3a).
+- `BENCHMARK_QWK`: the inter-reader benchmark, on the same metric (QWK) and grading scale.
+  While it is `None`, figures omit the reference line and `safe_budget.csv` is not written.
+- `TRANSLATION_MM`, `SCALE_FACTORS`: still need a stated justification in the protocol.
+
+## 5. Methods notes to report in the thesis
+
+- **Settings source.** Per-condition model settings (variant, learning rate, weight decay,
+  head depth, hidden width, dropout, activation) are the configurations selected by Trînc et
+  al. (2026) and published with their code. Cite the paper. Their repository has no licence
+  file, so this code is written independently and does not copy theirs.
+- **Deviations from Trînc et al.**
+  - Checkpoints selected on validation **QWK**, not accuracy (`EARLY_STOP_METRIC`): in pilot runs,
+    accuracy after one epoch equalled the normal/mild share (0.880 vs 0.877 spinal canal; 0.779 vs
+    0.778 left foraminal), so accuracy-based selection can keep models that never predict "severe".
+    Each epoch logs accuracy, QWK and per-grade recall to the model's `.json`.
+  - Learning-rate warm-up (2 epochs, linear) and gradient clipping (norm 1.0) for both architectures,
+    with Trînc's learning rates as the peak (`WARMUP_EPOCHS`, `GRAD_CLIP_NORM`). Reason: in the first
+    full run (v1, 30 Oct 2026), 21 of 25 ConvNeXt runs collapsed to predicting normal/mild only.
+    Keep the v1 `.json` logs as evidence.
+  - One fixed study-level split (`SPLIT_SEED`), with variation from training seeds. They used five split seeds.
+  - One coordinate kept per study x condition x level.
+  - Out-of-image areas zero-padded rather than the crop clipped (`PAD_OUT_OF_BOUNDS`), so the field of view stays constant under shifts.
+  - Models built with `timm` (ConvNeXt-Small; MaxViT at 64x64 with resized position tables).
+  - `head_depth` read as the number of linear layers including the output layer.
+  - AMP off by default on MPS.
+- **No geometric augmentation** in training, so you measure a model that was never taught to
+  tolerate ROI shifts. The Kaggle first-place solution did use coordinate-shift augmentation.
+- **Slice offsets** move along the series' sorted instance numbers. Offsets that run off the
+  end of a series are dropped from both the perturbed and the unperturbed side.
+- **Shifts** are converted from mm to pixels with each slice's DICOM `PixelSpacing`
+  (row spacing for y, column spacing for x).
+- If you use `--micro-batch`, MaxViT's BatchNorm statistics are computed on micro-batches.
+  Report the value (it is saved in each model's `.json`).
+
+## 6. Test on fake data first (optional, 10 minutes)
+
+```bash
+python tests/make_synthetic_rsna.py --out /tmp/fake_rsna --studies 40
+python 01_build_index.py --data-root /tmp/fake_rsna --work /tmp/fake_work
+python 02_extract_crops.py --data-root /tmp/fake_rsna --work /tmp/fake_work
+python 03_train.py --work /tmp/fake_work --seeds 1 2 --epochs 2 --no-pretrained
+python 04_perturb_predict.py --data-root /tmp/fake_rsna --work /tmp/fake_work
+python 05_analyze.py --work /tmp/fake_work && python 06_figures.py --work /tmp/fake_work
+```
+
+The fake images are noise with a disc whose size encodes the grade. The numbers mean nothing;
+this only shows that every step runs.
