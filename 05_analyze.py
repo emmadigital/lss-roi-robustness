@@ -41,6 +41,12 @@ args = ap.parse_args()
 res = Path(args.work) / "results"
 
 df = pd.read_csv(res / "predictions.csv.gz")
+# Pool replicates, not seed numbers (fix, 31 Oct 2026): collapsed runs were replaced by seeds 6 and 7,
+# so "seed k" did not cover the same conditions for every architecture. Replicate r is the r-th valid
+# seed of each architecture x condition; per-condition results are unchanged, pooled rows now always
+# combine all five conditions. The original seed is kept as train_seed.
+df["train_seed"] = df["seed"]
+df["seed"] = df.groupby(["arch", "condition"])["seed"].rank(method="dense").astype(int)
 key = ["roi_id", "arch", "seed"]
 base = df[df["factor"] == "none"][key + ["pred"]].rename(columns={"pred": "pred_base"})
 df = df.merge(base, on=key, how="inner")

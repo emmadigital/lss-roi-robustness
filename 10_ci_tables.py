@@ -8,6 +8,10 @@ not part of the frozen analysis plan, uses the same patient-level bootstrap as s
 (1,000 resamples of test studies, seed 2026, row 0 = original sample), reads
 results/predictions.csv.gz only and changes no existing file.
 
+For each architecture x condition (and all conditions pooled) x perturbation, and again
+x spinal level, every statistic is computed per seed on the bootstrap-weighted studies and
+averaged over the 5 seeds; the 95% CI is the 2.5th-97.5th percentile over resamples.
+
 Usage:
     python 10_ci_tables.py --work ~/lss-work
 Writes <work>/results/ci_by_condition.csv and <work>/results/ci_by_level.csv
@@ -33,6 +37,12 @@ warnings.simplefilter("ignore", RuntimeWarning)
 df = pd.read_csv(res / "predictions.csv.gz",
                  usecols=["roi_id", "study_id", "condition", "level", "label", "arch", "seed",
                           "factor", "value", "pred"])
+# Pool replicates, not seed numbers (fix, 31 Oct 2026): collapsed runs were replaced by seeds 6 and 7,
+# so "seed k" did not cover the same conditions for every architecture. Replicate r is the r-th valid
+# seed of each architecture x condition; per-condition results are unchanged, pooled rows now always
+# combine all five conditions. The original seed is kept as train_seed.
+df["train_seed"] = df["seed"]
+df["seed"] = df.groupby(["arch", "condition"])["seed"].rank(method="dense").astype(int)
 key = ["roi_id", "arch", "seed"]
 base = df[df["factor"] == "none"][key + ["pred"]].rename(columns={"pred": "pred_base"})
 df = df.merge(base, on=key, how="inner")
@@ -56,21 +66,22 @@ WQ = np.array([[(i - j) ** 2 for j in range(3)] for i in range(3)], float).ravel
 SUMS = ["correct", "abserr", "severe", "stable", "drift1"]
 
 
-def qwk_from_counts(cm):
+def qwk_from_counts(cm: np.ndarray) -> np.ndarray:
     m = cm.reshape(-1, 3, 3)
     n = m.sum(axis=(1, 2))
     exp = np.einsum("bi,bj->bij", m.sum(2), m.sum(1)).reshape(-1, 9) / n[:, None]
     return 1 - (cm @ WQ) / (exp @ WQ)
 
 
-def stats(g):
+def stats(g: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Every statistic for every bootstrap row, averaged over seeds."""
     per_seed = {k: [] for k in ["acc", "qwk", "omae", "ser", "stability", "drift1"]}
     for _, gs in g.groupby("seed"):
         agg = gs.groupby("study_id")[SUMS].sum()
         agg["n"] = gs.groupby("study_id").size()
         mat = np.zeros((len(studies), len(SUMS) + 1))
         mat[s_pos[agg.index].values] = agg[SUMS + ["n"]].values
-        tot = W @ mat
+        tot = W @ mat                                    # (B+1, 6)
         n = tot[:, -1]
         per_seed["acc"].append(tot[:, 0] / n)
         per_seed["omae"].append(tot[:, 1] / n)
@@ -84,7 +95,7 @@ def stats(g):
     return {k: np.nanmean(v, axis=0) for k, v in per_seed.items()}
 
 
-def table(by):
+def table(by: list[str]) -> pd.DataFrame:
     rows = []
     for keys, g in dfx.groupby(by, sort=False):
         r = dict(zip(by, keys))
