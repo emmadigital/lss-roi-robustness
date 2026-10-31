@@ -168,16 +168,21 @@ for arch in archs:
     s = summ[(summ["arch"] == arch) & (summ["condition"] == "all")]
     ax.scatter(s["acc_mean"], s["omae_mean"], s=40, color=ARCH_COLOR[arch], marker=ARCH_MARK[arch],
                edgecolor="white", linewidth=1, label=ARCH_NAME[arch], zorder=3)
-    b = s[s["factor"] == "none"].iloc[0]
-    ax.annotate(f"{ARCH_NAME[arch]} unperturbed", (b["acc_mean"], b["omae_mean"]), xytext=(6, -10),
-                textcoords="offset points", fontsize=8, color=INK2)
+    if arch == archs[0]:  # the unperturbed points of both models nearly coincide: label them once
+        b = s[s["factor"] == "none"].iloc[0]
+        ax.annotate("Unperturbed (both models)", (b["acc_mean"], b["omae_mean"]), xytext=(-36, -12),
+                    textcoords="offset points", ha="right", va="center", fontsize=8, color=INK2,
+                    arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.8))
     w = s.loc[s["acc_mean"].idxmin()]
     ax.annotate(pert_label(w["factor"], w["value"]), (w["acc_mean"], w["omae_mean"]), xytext=(6, 4),
                 textcoords="offset points", fontsize=8, color=INK2)
+y_lo, y_hi = ax.get_ylim()
+ax.set_ylim(y_lo - 0.12 * (y_hi - y_lo), y_hi)  # room under the cluster for its label
 ax.set_xlabel("Accuracy vs expert label (higher is better)")
 ax.set_ylabel("Ordinal mean absolute error (lower is better)")
 ax.set_title("Each point is one perturbation, pooled over conditions", loc="left")
 ax.legend(loc="upper right")
+fig.text(0.01, -0.04, "Mean over 5 training seeds per perturbation (21 per model).", color=MUTED, fontsize=8)
 save(fig, "fig4_accuracy_vs_omae")
 
 # ---- Figure 5: severe-error rate by perturbation type ----------------------
