@@ -86,13 +86,14 @@ for arch in archs:
 for margin, ls, name in [(C.SAFE_QWK_DROP, "--", "Primary margin"),
                          (C.SAFE_QWK_DROP_SENSITIVITY, ":", "Sensitivity margin")]:
     ax.axhline(margin, ls=ls, lw=1.2, color=MUTED)
-    ax.annotate(f"{name} ({margin:.2f})", (0, margin), xytext=(2, 3), textcoords="offset points",
-                ha="left", va="bottom", color=INK2, fontsize=9)
+    ax.annotate(f"{name} ({margin:.2f})", (max(C.TRANSLATION_MM), margin), xytext=(0, -3),
+                textcoords="offset points", ha="right", va="top", color=INK2, fontsize=9)
 ax.set_xticks([0] + C.TRANSLATION_MM)
 ax.set_xlabel("ROI shift from expert coordinate (mm, worst of 4 directions)")
 ax.set_ylabel("QWK drop vs unperturbed (higher = worse)")
 ax.set_title("QWK drop as the ROI moves off the expert coordinate", loc="left")
 ax.legend(loc="upper left", bbox_to_anchor=(0, 0.88))
+fig.text(0.01, -0.07, "Pooled over conditions. Error bars: SD across 5 training seeds.", color=MUTED, fontsize=8)
 save(fig, "fig1_qwk_drop_vs_shift")
 
 # ---- Figure 2: heatmap condition x perturbation (accuracy change, pp) ------
@@ -206,6 +207,8 @@ ax.set_ylabel("Severe-error rate (%)\nnormal/mild <-> severe")
 ax.set_title("How often a placement error produces a two-grade misgrade", loc="left")
 ax.legend(loc="upper left")
 ax.grid(axis="x", visible=False)
+fig.text(0.01, -0.13, "Pooled over conditions; shifts averaged over the 4 directions. Error bars: SD across 5 training seeds.",
+         color=MUTED, fontsize=8)
 save(fig, "fig5_severe_error_rate")
 
 print(f"Figures written to {figdir}")
