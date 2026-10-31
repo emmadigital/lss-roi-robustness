@@ -1,0 +1,4 @@
+arch,condition,seed,zero_qwk_epochs_after_warmup,best_val_qwk,best_epoch
+convnext,right_neural_foraminal_narrowing,3,5,0.5417,2
+convnext,right_subarticular_stenosis,2,4,0.4680,1
+convnext,right_subarticular_stenosis,5,3,0.3628,1
