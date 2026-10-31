@@ -55,6 +55,8 @@ Paths below assume data in `~/data/rsna2024` and working files in `~/lss-work`.
 | 4 | `python 04_perturb_predict.py --data-root ~/data/rsna2024 --work ~/lss-work` | `results/predictions.csv.gz`: every test ROI x 21 perturbation conditions x model |
 | 5 | `python 05_analyze.py --work ~/lss-work` | `metrics_summary.csv` (mean, SD across seeds, patient-level bootstrap 95% CIs), `metrics_by_level.csv`, `safe_budget.csv` and `safe_budget_detail.csv` (both margins) |
 | 6 | `python 06_figures.py --work ~/lss-work` | the five planned figures as PNG and PDF in `results/figures/` |
+| 7 | `python 07_grade_check.py --work ~/lss-work` | descriptive, added after step 5: per-grade recall and over-call vs miss split (`results/grade_check.csv`) |
+| 8 | `python 08_geometry_check.py --data-root ~/data/rsna2024 --work ~/lss-work` | descriptive, added after step 5: grade counts per split, axial orientation, crop size and slice spacing in mm (`results/geometry_check.txt`, `results/geometry_by_study.csv`) |
 
 ### Freeze before step 4
 
@@ -123,3 +125,22 @@ python 05_analyze.py --work /tmp/fake_work && python 06_figures.py --work /tmp/f
 
 The fake images are noise with a disc whose size encodes the grade. The numbers mean nothing;
 this only shows that every step runs.
+
+## 7. Record of decisions and runs
+
+Every decision that changes what the analysis means is in git with a date. In order:
+
+| Date | Commit / tag | What |
+|---|---|---|
+| 30 Oct 2026 | (v1 run, logs in `models_v1_collapsed/`) | First training run: 21 of 25 ConvNeXt runs collapsed to normal/mild |
+| 31 Oct 2026 | config.py | Warm-up (2 epochs) + gradient clipping (1.0); QWK checkpoint selection; collapse rule (QWK = 0 in >= 3 post-warm-up epochs, replace with next seed) |
+| 31 Oct 2026 | `00019f3`, tag `plan-frozen-2026-10-31` | Analysis plan frozen after training, before any test-set prediction |
+| 31 Oct 2026 | `65f4abc` | `records/frozen_config.json` (config hash, seeds used) and `records/collapse_log.csv` from step 4 |
+| 31 Oct 2026 | `76d1f8c` | Protocol amendment, before step 5: safe budget = QWK drop <= 0.10 (sensitivity 0.05) vs each model's own unperturbed QWK, replacing the external inter-reader benchmark |
+| 31 Oct 2026 | `3a259a9`, `ba148dd` | Figure presentation only (labels, footnotes); no numbers changed |
+| 31 Oct 2026 | `a322a5b` | Step 7, descriptive per-grade check, added after step 5 |
+| 31 Oct 2026 | this commit | Step 8, descriptive geometry check, added after step 5 |
+
+Steps 7 and 8 are descriptive and were added after the planned analysis; report them as such.
+Outputs in `results/` contain only aggregate numbers except `predictions.csv.gz` and
+`test_crops_*.npz`, which hold RSNA-derived labels or images and must not be shared or committed.
