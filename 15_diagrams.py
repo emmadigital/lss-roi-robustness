@@ -6,6 +6,8 @@ Explanatory diagrams for the thesis and defence deck (own designs, no third-part
 import os
 from pathlib import Path
 
+import numpy as np
+from scipy.ndimage import gaussian_filter
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -106,29 +108,44 @@ for k, ((x, t, fc), w) in enumerate(zip(cols, widths)):
     if k < 3:
         arrow(ax, x + w + 0.02, 3.1, cols[k + 1][0] - 0.02, 3.1, c=INK2, lw=2)
 # panel 1: slice with crop
-ax.add_patch(Rectangle((0.6, 2.2), 2.6, 2.6, fc="#2b2f36", ec="none"))
-ax.add_patch(Rectangle((1.6, 3.2), 0.6, 0.6, fc="none", ec="#ffd166", lw=2))
-ax.plot([1.9], [3.5], "o", color="#ffd166", ms=4)
-txt(ax, 1.9, 4.55, "MRI slice", 8.5, c="white")
-txt(ax, 1.9, 2.95, "crop 12.5% of image", 8, c="#ffd166")
+from synth_crop import synth_spine
+sp_img, sp_discs, canal_x = synth_spine()
+by = sp_discs["L4/L5"]; bx = canal_x(by)              # expert point at L4/L5, in image pixels
+r0 = int(by - 300)                                    # 460 x 460 view, L2 to S1
+ax.imshow(sp_img[r0:r0 + 460, :], cmap="gray", vmin=0, vmax=1, extent=(0.6, 3.2, 2.2, 4.8), zorder=2, aspect="auto")
+X = lambda c: 0.6 + c / 460 * 2.6
+Y = lambda r: 4.8 - (r - r0) / 460 * 2.6
+bw = 64 / 460 * 2.6
+ax.add_patch(Rectangle((X(bx) - bw / 2, Y(by) - bw / 2), bw, bw, fc="none", ec="#ffd166", lw=2, zorder=3))
+ax.plot([X(bx)], [Y(by)], "o", color="#ffd166", ms=4, zorder=3)
+ax.text(0.68, 4.68, "MRI slice (schematic)", fontsize=8, color="white", va="top", zorder=4,
+        bbox=dict(fc="#14213d", ec="none", pad=2, alpha=0.85))
+ax.text(X(bx) + bw / 2 + 0.06, Y(by), "box\n12.5%", fontsize=7.5, color="#ffd166", va="center", zorder=4,
+        bbox=dict(fc="#14213d", ec="none", pad=1.5, alpha=0.85))
 txt(ax, 1.9, 1.65, "expert point (x, y, slice)\n→ 64 × 64 crop\n→ ConvNeXt / MaxViT", 9, c=INK2)
 txt(ax, 1.9, 0.7, "50 models, weights frozen", 8.5, "bold", c=BLUE)
 # panel 2: three perturbation types
-def mini(x, y, dx=0, dy=0, s=1.0, lab="", ghost=True):
-    ax.add_patch(Rectangle((x, y), 0.9, 0.9, fc="#2b2f36", ec="none"))
+ZR = 100                                              # zoom: 200 x 200 pixels around the expert point
+zoom = sp_img[int(by - ZR):int(by + ZR), int(bx - ZR):int(bx + ZR)]
+zoom_next = gaussian_filter(np.roll(zoom, 9, axis=1), 2.5) * 0.85   # stand-in for the neighbouring slice
+
+
+def mini(x, y, dx=0, dy=0, s=1.0, lab="", ghost=True, im=None):
+    ax.imshow(zoom if im is None else im, cmap="gray", vmin=0, vmax=1, extent=(x, x + 0.9, y, y + 0.9), zorder=2, aspect="auto")
     if ghost:
-        ax.add_patch(Rectangle((x + 0.3, y + 0.3), 0.3, 0.3, fc="none", ec="#9aa0a6", lw=1, ls="--"))
+        ax.add_patch(Rectangle((x + 0.3, y + 0.3), 0.3, 0.3, fc="none", ec="#e6e8eb", lw=1.2, ls="--", zorder=3))
     w = 0.3 * s
-    ax.add_patch(Rectangle((x + 0.45 - w / 2 + dx, y + 0.45 - w / 2 + dy), w, w, fc="none", ec="#ff9f68", lw=1.8))
+    ax.add_patch(Rectangle((x + 0.45 - w / 2 + dx, y + 0.45 - w / 2 + dy), w, w, fc="none", ec="#ff9f68", lw=1.8, zorder=3))
 items = [("Shift", "±2, ±5, ±10 mm\nalong x and y", dict(dx=0.18, dy=0.1)),
          ("Scale", "0.8×, 0.9×,\n1.1×, 1.2×", dict(s=1.6)),
          ("Slice offset", "±1, ±2 slices\n(≈ 4.5 mm each)", dict())]
 for i, (t, s, kw) in enumerate(items):
     y = 4.15 - i * 1.45
     if t == "Slice offset":
-        for j, off in enumerate([0.12, 0.06, 0.0]):
-            ax.add_patch(Rectangle((4.25 + off, y + off), 0.9, 0.9, fc=["#55595f", "#3f434a", "#2b2f36"][j], ec="white", lw=0.6))
-        ax.add_patch(Rectangle((4.55 + 0.12, y + 0.3 + 0.12), 0.3, 0.3, fc="none", ec="#ff9f68", lw=1.8))
+        for j, off in enumerate([0.12, 0.06]):
+            ax.add_patch(Rectangle((4.25 + off, y + off), 0.9, 0.9, fc=["#55595f", "#3f434a"][j], ec="white", lw=0.6, zorder=2))
+        mini(4.25, y, ghost=False, im=zoom_next)
+        ax.add_patch(Rectangle((4.25, y), 0.9, 0.9, fc="none", ec="white", lw=0.6, zorder=3))
     else:
         mini(4.25, y, **kw)
     txt(ax, 5.4, y + 0.62, t, 10.5, "bold", ha="left")
