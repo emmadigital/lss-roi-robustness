@@ -57,6 +57,11 @@ Paths below assume data in `~/data/rsna2024` and working files in `~/lss-work`.
 | 6 | `python 06_figures.py --work ~/lss-work` | the five planned figures as PNG and PDF in `results/figures/` |
 | 7 | `python 07_grade_check.py --work ~/lss-work` | descriptive, added after step 5: per-grade recall and over-call vs miss split (`results/grade_check.csv`) |
 | 8 | `python 08_geometry_check.py --data-root ~/data/rsna2024 --work ~/lss-work` | descriptive, added after step 5: grade counts per split, axial orientation, crop size and slice spacing in mm (`results/geometry_check.txt`, `results/geometry_by_study.csv`) |
+| 11 | `python 11_demo.py --data-root ~/data/rsna2024 --work ~/lss-work --pause` | defence demo only, no new numbers: grades one test ROI with the expert box, 2 mm, 5 mm and one slice off (example selected to illustrate, then put in context with the test-set stability), prints the safe-limit table from step 5, and runs a prototype `check_box()`. The figure in `demo/` shows an RSNA image: do not share |
+| 12 | `python 12_simulate_check.py --work ~/lss-work --all-conditions` | EXPLORATORY, defence only: simulated safety gate with the published slice-error mix (`results/check_simulation.csv`) |
+| 13 | `python 13_demo_check.py --data-root ~/data/rsna2024 --work ~/lss-work --condition left_subarticular_stenosis --pause` | defence demo only: one case without and with the safety gate. RSNA image: do not share |
+| 14 | `python 14_thesis_figures.py --results records/results --out figs_thesis` | thesis Figures 1.1, 3.1, 4.1, 4.3, 4.7, 4.8, 4.9 from the aggregate tables (no RSNA data needed) |
+| 15 | `OUTDIR=figs_thesis python 15_diagrams.py` | explanatory diagrams, Figures 3.2, 3.3, 5.1, 6.1 (no data; uses `synth_crop.py` for the schematic crop) |
 
 ### Freeze before step 4
 
