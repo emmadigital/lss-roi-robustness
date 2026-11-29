@@ -81,7 +81,11 @@ which version produced the results.
 - ~~`BENCHMARK_QWK`~~ Resolved by protocol amendment (31 Oct 2026, before step 5): the safe
   budget is relative to each model's own unperturbed QWK, with `SAFE_QWK_DROP = 0.10` (primary)
   and `SAFE_QWK_DROP_SENSITIVITY = 0.05`. The rule is written out in `config.py`.
-- `TRANSLATION_MM`, `SCALE_FACTORS`: still need a stated justification in the protocol.
+- ~~`TRANSLATION_MM`, `SCALE_FACTORS`~~ Justified: no published distribution of in-plane
+  localizer error was found, so the levels were fixed a priori to span a small, medium and
+  large error relative to the crop (shifts of ±2, ±5, ±10 mm; scale 0.8–1.2, i.e. ±10% and
+  ±20% of crop width). Slice offsets (±1, ±2) follow the first-place RSNA 2024 solution.
+  See the accompanying manuscript, Table II.
 
 ## 5. Methods notes to report in the thesis
 
