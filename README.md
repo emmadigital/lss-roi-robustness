@@ -148,7 +148,7 @@ Every decision that changes what the analysis means is in git with a date. In or
 | 31 Oct 2026 | `76d1f8c` | Protocol amendment, before step 5: safe budget = QWK drop <= 0.10 (sensitivity 0.05) vs each model's own unperturbed QWK, replacing the external inter-reader benchmark |
 | 31 Oct 2026 | `3a259a9`, `ba148dd` | Figure presentation only (labels, footnotes); no numbers changed |
 | 31 Oct 2026 | `a322a5b` | Step 7, descriptive per-grade check, added after step 5 |
-| 31 Oct 2026 | this commit | Step 8, descriptive geometry check, added after step 5 |
+| 31 Oct 2026 | `5ea9770` | Step 8, descriptive geometry check, added after step 5 |
 | 29 Nov 2026 | this commit | README only: justification for shift and scale levels recorded; no code or numbers changed |
 
 Steps 7 and 8 are descriptive and were added after the planned analysis; report them as such.
